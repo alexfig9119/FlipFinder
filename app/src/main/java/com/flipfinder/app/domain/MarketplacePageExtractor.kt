@@ -75,6 +75,16 @@ object MarketplacePageExtractor {
         }
     }
 
+    private fun unwrapJsString(raw: String): String {
+        if (raw.startsWith("\"") && raw.endsWith("\"")) {
+            return raw.substring(1, raw.length - 1)
+                .replace("\\\"", "\"")
+                .replace("\\n", "\n")
+                .replace("\\\\", "\\")
+        }
+        return raw
+    }
+
     fun toListing(card: ParsedCard, hintType: VehicleType): MarketplaceListing? {
         val combined = buildString {
             append(card.title)
