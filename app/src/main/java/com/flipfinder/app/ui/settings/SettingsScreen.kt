@@ -1,0 +1,136 @@
+package com.flipfinder.app.ui.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.flipfinder.app.FlipFinderUiState
+import com.flipfinder.app.FlipFinderViewModel
+import com.flipfinder.app.data.model.AppSettings
+import com.flipfinder.app.data.model.MileageUnit
+import com.flipfinder.app.data.model.VehicleType
+import com.flipfinder.app.util.formatCurrency
+
+@Composable
+fun SettingsScreen(
+    uiState: FlipFinderUiState,
+    viewModel: FlipFinderViewModel
+) {
+    val settings = uiState.settings
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text("Budget", style = MaterialTheme.typography.titleMedium)
+        BudgetStepper(
+            label = "Min",
+            value = settings.minBudget,
+            onDecrease = {
+                val newMin = maxOf(AppSettings.BUDGET_MIN_LIMIT, settings.minBudget - 50)
+                viewModel.updateSettings(settings.copy(minBudget = newMin))
+            },
+            onIncrease = {
+                val newMin = minOf(settings.maxBudget, settings.minBudget + 50)
+                viewModel.updateSettings(settings.copy(minBudget = newMin))
+            }
+        )
+        BudgetStepper(
+            label = "Max",
+            value = settings.maxBudget,
+            onDecrease = {
+                val newMax = maxOf(settings.minBudget, settings.maxBudget - 50)
+                viewModel.updateSettings(settings.copy(maxBudget = newMax))
+            },
+            onIncrease = {
+                val newMax = minOf(AppSettings.BUDGET_MAX_LIMIT, settings.maxBudget + 50)
+                viewModel.updateSettings(settings.copy(maxBudget = newMax))
+            }
+        )
+
+        Text("Profit target", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+        BudgetStepper(
+            label = "Min profit",
+            value = settings.minProfitThreshold,
+            onDecrease = {
+                viewModel.updateSettings(settings.copy(minProfitThreshold = maxOf(50.0, settings.minProfitThreshold - 50)))
+            },
+            onIncrease = {
+                viewModel.updateSettings(settings.copy(minProfitThreshold = minOf(5000.0, settings.minProfitThreshold + 50)))
+            }
+        )
+        BudgetStepper(
+            label = "Repair buffer %",
+            value = settings.defaultRepairBufferPercent,
+            onDecrease = {
+                viewModel.updateSettings(settings.copy(defaultRepairBufferPercent = maxOf(0.0, settings.defaultRepairBufferPercent - 5)))
+            },
+            onIncrease = {
+                viewModel.updateSettings(settings.copy(defaultRepairBufferPercent = minOf(50.0, settings.defaultRepairBufferPercent + 5)))
+            },
+            formatAsPercent = true
+        )
+
+        Text("Categories", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+        VehicleType.entries.forEach { type ->
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(type.displayName, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = settings.enabledVehicleTypes.contains(type),
+                    onCheckedChange = { enabled ->
+                        val types = settings.enabledVehicleTypes.toMutableSet()
+                        if (enabled) types.add(type) else types.remove(type)
+                        viewModel.updateSettings(settings.copy(enabledVehicleTypes = types))
+                    }
+                )
+            }
+        }
+
+        Text("Mileage unit", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+        MileageUnit.entries.forEach { unit ->
+            Button(
+                onClick = { viewModel.updateSettings(settings.copy(mileageUnit = unit)) },
+                enabled = settings.mileageUnit != unit,
+                modifier = Modifier.padding(top = 4.dp)
+            ) { Text(unit.label) }
+        }
+
+        Text(
+            text = "Personal-use app — not for Play Store. Install the APK directly on your tablet. " +
+                "Browse Marketplace in the in-app browser, capture listings, and let FlipFinder score flip potential.",
+            modifier = Modifier.padding(top = 24.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun BudgetStepper(
+    label: String,
+    value: Double,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    formatAsPercent: Boolean = false
+) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(
+            text = if (formatAsPercent) "$label: ${value.toInt()}%" else "$label: ${formatCurrency(value)}",
+            modifier = Modifier.weight(1f)
+        )
+        Button(onClick = onDecrease) { Text("-") }
+        Button(onClick = onIncrease, modifier = Modifier.padding(start = 4.dp)) { Text("+") }
+    }
+}

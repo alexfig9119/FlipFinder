@@ -1,0 +1,154 @@
+package com.flipfinder.app
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.flipfinder.app.data.model.AppSettings
+import com.flipfinder.app.data.model.DealAnalysis
+import com.flipfinder.app.data.model.MarketplaceListing
+import com.flipfinder.app.data.model.VehicleType
+import com.flipfinder.app.data.repository.ListingRepository
+import com.flipfinder.app.domain.DealAnalyzer
+import com.flipfinder.app.domain.MarketplaceDeepLinkService
+import com.flipfinder.app.domain.MarketplaceImportParser
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.ShareStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class FlipFinderViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = ListingRepository(application)
+    private val analyzer = DealAnalyzer()
+    private val parser = MarketplaceImportParser()
+    private val deepLinkService = MarketplaceDeepLinkService()
+
+    private val listings = MutableStateFlow<List<MarketplaceListing>>(emptyList())
+    private val settings = MutableStateFlow(AppSettings())
+    private val lastScanDate = MutableStateFlow<Long?>(null)
+    private val scanStatusMessage = MutableStateFlow<String?>(null)
+    private val snackbarMessage = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<FlipFinderUiState> = combine(
+        listings,
+        settings,
+        lastScanDate,
+        scanStatusMessage,
+        snackbarMessage
+    ) { list, cfg, scanDate, statusMsg, snackMsg ->
+        val seeded = if (list.isEmpty()) repository.seedSamplesIfEmpty(list) else list
+        val analyses = analyzer.analyzeAll(seeded, cfg)
+        FlipFinderUiState(
+            listings = seeded,
+            settings = cfg,
+            analyses = analyses,
+            goodDeals = analyses.filter {
+                it.isGoodDeal && it.listing.price in cfg.minBudget..cfg.maxBudget
+            },
+            marketplaceUrls = deepLinkService.searchUrls(cfg),
+            lastScanDate = scanDate,
+            scanStatusMessage = statusMsg,
+            snackbarMessage = snackMsg
+        )
+    }.stateIn(
+        viewModelScope,
+        ShareStarted.WhileSubscribed(5000),
+        FlipFinderUiState()
+    )
+
+    init {
+        viewModelScope.launch {
+            repository.listingsFlow.collect { loaded ->
+                val current = if (loaded.isEmpty()) {
+                    val samples = repository.seedSamplesIfEmpty(loaded)
+                    repository.saveListings(samples)
+                    samples
+                } else {
+                    loaded
+                }
+                listings.value = current
+            }
+        }
+        viewModelScope.launch {
+            repository.settingsFlow.collect { settings.value = it }
+        }
+    }
+
+    fun runDealScan() {
+        lastScanDate.value = System.currentTimeMillis()
+        val state = uiState.value
+        if (state.goodDeals.isEmpty()) {
+            scanStatusMessage.value =
+                "No strong deals yet. Browse Marketplace in the app browser, capture listings, or add comparables."
+        } else {
+            scanStatusMessage.value =
+                "Found ${state.goodDeals.size} potential flip(s) matching your budget and profit targets."
+        }
+    }
+
+    fun importFromText(text: String): String? {
+        val result = parser.parse(text)
+        if (result.error != null) return result.error
+        val listing = result.listing ?: return "Could not parse listing."
+        addListing(listing)
+        showMessage("Listing imported.")
+        return null
+    }
+
+    fun addListing(listing: MarketplaceListing) {
+        viewModelScope.launch {
+            val updated = listings.value + listing
+            listings.value = updated
+            repository.saveListings(updated)
+        }
+    }
+
+    fun updateListing(listing: MarketplaceListing) {
+        viewModelScope.launch {
+            val updated = listings.value.map { if (it.id == listing.id) listing else it }
+            listings.value = updated
+            repository.saveListings(updated)
+        }
+    }
+
+    fun deleteListing(listing: MarketplaceListing) {
+        viewModelScope.launch {
+            val updated = listings.value.filter { it.id != listing.id }
+            listings.value = updated
+            repository.saveListings(updated)
+        }
+    }
+
+    fun updateSettings(newSettings: AppSettings) {
+        viewModelScope.launch {
+            settings.value = newSettings
+            repository.saveSettings(newSettings)
+        }
+    }
+
+    fun showMessage(message: String) {
+        snackbarMessage.value = message
+    }
+
+    fun clearMessage() {
+        snackbarMessage.value = null
+    }
+
+    fun analyzeListing(listing: MarketplaceListing, repairEstimate: Double): DealAnalysis {
+        val withRepair = listing.copy(repairEstimate = repairEstimate)
+        return analyzer.analyze(withRepair, listings.value, settings.value)
+    }
+}
+
+data class FlipFinderUiState(
+    val listings: List<MarketplaceListing> = emptyList(),
+    val settings: AppSettings = AppSettings(),
+    val analyses: List<DealAnalysis> = emptyList(),
+    val goodDeals: List<DealAnalysis> = emptyList(),
+    val marketplaceUrls: List<Pair<VehicleType, String>> = emptyList(),
+    val lastScanDate: Long? = null,
+    val scanStatusMessage: String? = null,
+    val snackbarMessage: String? = null
+)
