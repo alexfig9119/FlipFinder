@@ -1,5 +1,7 @@
 package com.flipfinder.app.ui.deals
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -19,29 +23,29 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.flipfinder.app.FlipFinderViewModel
-import com.flipfinder.app.data.model.DealAnalysis
 import com.flipfinder.app.util.formatCurrency
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListingDetailScreen(
-    initialAnalysis: DealAnalysis,
+    listingId: String,
     viewModel: FlipFinderViewModel,
     onBack: () -> Unit
 ) {
-    var repairEstimate by remember(initialAnalysis.listing.id) {
-        mutableFloatStateOf(initialAnalysis.listing.repairEstimate.toFloat())
+    val uiState by viewModel.uiState.collectAsState()
+    val analysis = remember(listingId, uiState.analyses, uiState.listings) {
+        viewModel.findAnalysis(listingId)
     }
-    val analysis = remember(repairEstimate, initialAnalysis.listing) {
-        viewModel.analyzeListing(initialAnalysis.listing, repairEstimate.toDouble())
-    }
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -55,6 +59,30 @@ fun ListingDetailScreen(
             )
         }
     ) { padding ->
+        if (analysis == null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp)
+            ) {
+                Text("Listing not found.", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "It may have been removed. Go back and try again.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            return@Scaffold
+        }
+
+        val listing = analysis.listing
+        var repairEstimate by remember(listing.id) {
+            mutableFloatStateOf(listing.repairEstimate.toFloat())
+        }
+        val liveAnalysis = remember(repairEstimate, listing, uiState.analyses) {
+            viewModel.analyzeListing(listing, repairEstimate.toDouble())
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -62,37 +90,83 @@ fun ListingDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            Text(analysis.listing.title, style = MaterialTheme.typography.headlineSmall)
+            Text(liveAnalysis.listing.title, style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${analysis.listing.vehicleType.displayName}" +
-                    (analysis.listing.year?.let { " • $it" } ?: ""),
+                formatCurrency(liveAnalysis.listing.price),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                "${liveAnalysis.listing.vehicleType.displayName}" +
+                    (liveAnalysis.listing.year?.let { " • $it" } ?: ""),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            analysis.listing.hours?.let {
+            liveAnalysis.listing.hours?.let {
                 Text("Engine hours: ${it.toInt()}")
             }
-            analysis.listing.mileage?.let {
+            liveAnalysis.listing.mileage?.let {
                 Text("Mileage: ${it.toInt()}")
+            }
+            liveAnalysis.listing.location?.let {
+                Text("Location: $it")
+            }
+
+            val url = liveAnalysis.listing.sourceUrl
+            if (!url.isNullOrBlank()) {
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Text("Open Marketplace Listing")
+                }
+                Text(
+                    text = url,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            val description = liveAnalysis.listing.descriptionText.trim()
+            if (description.isNotEmpty()) {
+                Text(
+                    "Listing details",
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
             Card(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    ProfitLine("Purchase price", analysis.purchasePrice)
-                    ProfitLine("Est. repairs (+ buffer)", analysis.repairCost)
-                    ProfitLine("Projected sale", analysis.projectedSalePrice)
+                    ProfitLine("Purchase price", liveAnalysis.purchasePrice)
+                    ProfitLine("Est. repairs (+ buffer)", liveAnalysis.repairCost)
+                    ProfitLine("Projected sale", liveAnalysis.projectedSalePrice)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     ProfitLine(
                         "Projected profit",
-                        analysis.projectedProfit,
+                        liveAnalysis.projectedProfit,
                         bold = true,
-                        color = if (analysis.projectedProfit > 0) {
+                        color = if (liveAnalysis.projectedProfit > 0) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.error
                         }
                     )
                     Text(
-                        "${analysis.profitMarginPercent.toInt()}% margin • Score ${analysis.dealScore}/100",
+                        "${liveAnalysis.profitMarginPercent.toInt()}% margin • Score ${liveAnalysis.dealScore}/100",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -107,32 +181,32 @@ fun ListingDetailScreen(
                 value = repairEstimate,
                 onValueChange = { value ->
                     repairEstimate = value
-                    viewModel.updateListing(analysis.listing.copy(repairEstimate = value.toDouble()))
+                    viewModel.updateListing(liveAnalysis.listing.copy(repairEstimate = value.toDouble()))
                 },
                 valueRange = 0f..2000f,
                 steps = 39
             )
 
             Text(
-                "Similar listings (${analysis.comparableCount})",
+                "Similar listings (${liveAnalysis.comparableCount})",
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.titleMedium
             )
-            if (analysis.comparableCount == 0) {
+            if (liveAnalysis.comparableCount == 0) {
                 Text("Add comparables to your library to improve estimates.")
             } else {
-                Text("Average comparable: ${formatCurrency(analysis.comparableAveragePrice)}")
+                Text("Average comparable: ${formatCurrency(liveAnalysis.comparableAveragePrice)}")
             }
 
-            if (analysis.reasons.isNotEmpty()) {
+            if (liveAnalysis.reasons.isNotEmpty()) {
                 Text("Why this might work", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
-                analysis.reasons.forEach { reason ->
+                liveAnalysis.reasons.forEach { reason ->
                     Text("✓ $reason", color = MaterialTheme.colorScheme.primary)
                 }
             }
-            if (analysis.warnings.isNotEmpty()) {
+            if (liveAnalysis.warnings.isNotEmpty()) {
                 Text("Risks", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
-                analysis.warnings.forEach { warning ->
+                liveAnalysis.warnings.forEach { warning ->
                     Text("⚠ $warning", color = MaterialTheme.colorScheme.tertiary)
                 }
             }

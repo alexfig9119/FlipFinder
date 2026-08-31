@@ -171,10 +171,9 @@ fun FlipFinderApp(
                 arguments = listOf(navArgument("listingId") { type = NavType.StringType })
             ) { entry ->
                 val id = entry.arguments?.getString("listingId")
-                val analysis = uiState.analyses.find { it.id == id }
-                if (analysis != null) {
+                if (id != null) {
                     ListingDetailScreen(
-                        initialAnalysis = analysis,
+                        listingId = id,
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() }
                     )

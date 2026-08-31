@@ -48,6 +48,9 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
             goodDeals = analyses.filter {
                 it.isGoodDeal && it.listing.price in cfg.minBudget..cfg.maxBudget
             },
+            savedDeals = analyses
+                .filter { !it.listing.isComparableOnly }
+                .sortedByDescending { it.dealScore },
             marketplaceUrls = deepLinkService.searchUrls(cfg),
             lastScanDate = scanDate,
             scanStatusMessage = statusMsg,
@@ -142,6 +145,14 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
         return analyzer.analyze(withRepair, listings.value, settings.value)
     }
 
+    fun findAnalysis(listingId: String): DealAnalysis? {
+        val state = uiState.value
+        return state.analyses.find { it.id == listingId }
+            ?: state.listings.find { it.id == listingId }?.let { listing ->
+                analyzer.analyze(listing, state.listings, state.settings)
+            }
+    }
+
     suspend fun importFromParsedCards(
         cards: List<com.flipfinder.app.domain.MarketplacePageExtractor.ParsedCard>,
         hintType: VehicleType
@@ -223,6 +234,7 @@ data class FlipFinderUiState(
     val settings: AppSettings = AppSettings(),
     val analyses: List<DealAnalysis> = emptyList(),
     val goodDeals: List<DealAnalysis> = emptyList(),
+    val savedDeals: List<DealAnalysis> = emptyList(),
     val marketplaceUrls: List<Pair<VehicleType, String>> = emptyList(),
     val lastScanDate: Long? = null,
     val scanStatusMessage: String? = null,

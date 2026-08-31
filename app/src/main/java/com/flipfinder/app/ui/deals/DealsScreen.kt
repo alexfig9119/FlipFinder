@@ -19,9 +19,11 @@ fun DealsScreen(
     uiState: FlipFinderUiState,
     onDealClick: (DealAnalysis) -> Unit
 ) {
-    if (uiState.goodDeals.isEmpty()) {
+    val deals = uiState.savedDeals
+
+    if (deals.isEmpty()) {
         Text(
-            text = "No deals yet. Tap Scan, then import Marketplace listings to see projected profit.",
+            text = "No saved listings yet. Scan Marketplace, then tap Rank Imported Listings.",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
@@ -30,7 +32,7 @@ fun DealsScreen(
         )
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(uiState.goodDeals, key = { it.id }) { analysis ->
+            items(deals, key = { it.id }) { analysis ->
                 DealRow(
                     analysis = analysis,
                     modifier = Modifier
