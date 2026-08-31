@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,13 +40,13 @@ import kotlinx.coroutines.launch
 fun ScanScreen(
     uiState: FlipFinderUiState,
     viewModel: FlipFinderViewModel,
+    onAutoScanMarketplace: () -> Unit,
     onBrowseMarketplace: () -> Unit,
     onAddManual: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isScanning by remember { mutableStateOf(false) }
-    var isApiScanning by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -59,9 +59,13 @@ fun ScanScreen(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Vehicle & Boat Flip Scanner", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "Budget ${formatCurrency(uiState.settings.minBudget)}–${formatCurrency(uiState.settings.maxBudget)}. " +
-                        "Import listings from Marketplace, then scan for profit after repairs.",
+                    text = "No PC required. Use your tablet to auto-scan Marketplace, then rank deals by profit after repairs.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Budget ${formatCurrency(uiState.settings.minBudget)}–${formatCurrency(uiState.settings.maxBudget)}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 uiState.lastScanDate?.let { millis ->
@@ -73,6 +77,20 @@ fun ScanScreen(
                 }
             }
         }
+
+        Button(
+            onClick = onAutoScanMarketplace,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text("Auto-Scan Marketplace")
+        }
+
+        Text(
+            text = "Opens Marketplace in the app. Log into Facebook once, then auto-scan cars, trucks, and boats.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Button(
             onClick = {
@@ -91,37 +109,10 @@ fun ScanScreen(
             } else {
                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
             }
-            Text(if (isScanning) "Analyzing…" else "Scan for Good Deals")
+            Text(if (isScanning) "Analyzing…" else "Rank Imported Listings")
         }
 
-        OutlinedButton(
-            onClick = {
-                isApiScanning = true
-                scope.launch {
-                    val error = viewModel.scanViaApi(fetchDetails = false)
-                    if (error != null) viewModel.showMessage(error)
-                    viewModel.runDealScan()
-                    isApiScanning = false
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !isApiScanning && !isScanning
-        ) {
-            if (isApiScanning) {
-                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
-            } else {
-                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            }
-            Text(if (isApiScanning) "Scanning Marketplace…" else "Scan Marketplace via API")
-        }
-
-        Text(
-            text = "Requires your scanner server (see flipfinder-api). Set URL + API key in Settings.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Text("Import listings", style = MaterialTheme.typography.titleMedium)
+        Text("Other ways to import", style = MaterialTheme.typography.titleMedium)
 
         OutlinedButton(
             onClick = {
@@ -130,7 +121,7 @@ fun ScanScreen(
                     if (clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else null
                 }
                 if (text.isNullOrBlank()) {
-                    viewModel.showMessage("Clipboard is empty. Copy a listing description first.")
+                    viewModel.showMessage("Clipboard is empty.")
                 } else {
                     val error = viewModel.importFromText(text)
                     if (error != null) viewModel.showMessage(error)
@@ -146,18 +137,16 @@ fun ScanScreen(
             Text("Add Listing Manually")
         }
 
-        Text("Browse Marketplace", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = onBrowseMarketplace, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text("Browse Marketplace (manual)")
+        }
+
         Text(
-            text = "Use the in-app browser to log into Facebook and capture listing pages. " +
-                "No store publishing needed — install the APK directly on your tablet.",
+            text = "iPhone tip: find listings on your iPhone, copy the text or link, and paste on the tablet (or AirDrop/share to clipboard).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        Button(onClick = onBrowseMarketplace, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("Open Marketplace Browser")
-        }
 
         uiState.scanStatusMessage?.let { status ->
             Card(

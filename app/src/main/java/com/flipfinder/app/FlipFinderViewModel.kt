@@ -142,6 +142,26 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
         return analyzer.analyze(withRepair, listings.value, settings.value)
     }
 
+    suspend fun importFromParsedCards(
+        cards: List<com.flipfinder.app.domain.MarketplacePageExtractor.ParsedCard>,
+        hintType: VehicleType
+    ): Pair<Int, Int> {
+        val existingUrls = listings.value.mapNotNull { it.sourceUrl }.toSet()
+        val parsed = cards.mapNotNull {
+            com.flipfinder.app.domain.MarketplacePageExtractor.toListing(it, hintType)
+        }
+        val toAdd = parsed.filter { listing ->
+            listing.sourceUrl == null || listing.sourceUrl !in existingUrls
+        }
+        if (toAdd.isNotEmpty()) {
+            val updated = listings.value + toAdd
+            listings.value = updated
+            repository.saveListings(updated)
+        }
+        lastScanDate.value = System.currentTimeMillis()
+        return toAdd.size to parsed.size
+    }
+
     suspend fun scanViaApi(fetchDetails: Boolean = false): String? {
         val cfg = settings.value
         if (cfg.apiBaseUrl.isBlank()) {

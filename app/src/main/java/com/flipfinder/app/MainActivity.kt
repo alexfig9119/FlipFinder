@@ -129,6 +129,7 @@ fun FlipFinderApp(
                 ScanScreen(
                     uiState = uiState,
                     viewModel = viewModel,
+                    onAutoScanMarketplace = { navController.navigate("browser_auto") },
                     onBrowseMarketplace = { navController.navigate("browser") },
                     onAddManual = { navController.navigate("add") }
                 )
@@ -157,7 +158,16 @@ fun FlipFinderApp(
                 MarketplaceBrowserScreen(
                     settings = uiState.settings,
                     viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    startAutoScan = false
+                )
+            }
+            composable("browser_auto") {
+                MarketplaceBrowserScreen(
+                    settings = uiState.settings,
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    startAutoScan = true
                 )
             }
             composable("add") {

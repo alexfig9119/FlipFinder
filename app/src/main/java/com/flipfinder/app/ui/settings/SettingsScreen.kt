@@ -151,8 +151,8 @@ fun SettingsScreen(
         ) { Text("Test API connection") }
 
         Text(
-            text = "Personal-use app — not for Play Store. Install the APK directly on your tablet. " +
-                "Browse Marketplace in the in-app browser, capture listings, and let FlipFinder score flip potential.",
+            text = "Optional: remote scanner API if you run flipfinder-api on a VPS. " +
+                "Not needed for tablet-only use — see NO_PC_SETUP.md.",
             modifier = Modifier.padding(top = 24.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
