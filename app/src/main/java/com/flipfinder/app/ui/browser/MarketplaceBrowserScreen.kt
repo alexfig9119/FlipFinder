@@ -56,8 +56,7 @@ private data class SearchTab(
 fun MarketplaceBrowserScreen(
     appSettings: AppSettings,
     viewModel: FlipFinderViewModel,
-    onBack: () -> Unit,
-    startAutoScan: Boolean = false
+    onBack: () -> Unit
 ) {
     val tabs = remember {
         listOf(
@@ -176,7 +175,7 @@ fun MarketplaceBrowserScreen(
                 .padding(padding)
         ) {
             Text(
-                text = "Log into Facebook below. No PC needed — auto-scan runs on your tablet.",
+                text = "Log into Facebook below. Scanning only starts when you tap Auto-Scan This Category.",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -238,15 +237,6 @@ fun MarketplaceBrowserScreen(
                     webViewHolder.value = webView
                 }
             )
-        }
-    }
-
-    if (startAutoScan && !isAutoScanning) {
-        androidx.compose.runtime.LaunchedEffect(webViewHolder.value) {
-            webViewHolder.value?.let { webView ->
-                kotlinx.coroutines.delay(3500)
-                runAutoScan(webView)
-            }
         }
     }
 }

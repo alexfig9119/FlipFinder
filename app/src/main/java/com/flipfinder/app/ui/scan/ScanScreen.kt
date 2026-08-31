@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,13 +39,12 @@ import kotlinx.coroutines.launch
 fun ScanScreen(
     uiState: FlipFinderUiState,
     viewModel: FlipFinderViewModel,
-    onAutoScanMarketplace: () -> Unit,
-    onBrowseMarketplace: () -> Unit,
+    onOpenMarketplace: () -> Unit,
     onAddManual: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var isScanning by remember { mutableStateOf(false) }
+    var isRanking by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -59,7 +57,7 @@ fun ScanScreen(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Vehicle & Boat Flip Scanner", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "No PC required. Use your tablet to auto-scan Marketplace, then rank deals by profit after repairs.",
+                    text = "Nothing scans automatically. Open Marketplace, tap scan when you're ready, then rank deals.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -70,7 +68,7 @@ fun ScanScreen(
                 )
                 uiState.lastScanDate?.let { millis ->
                     Text(
-                        text = "Last scan: ${android.text.format.DateFormat.format("MMM d, h:mm a", millis)}",
+                        text = "Last ranked: ${android.text.format.DateFormat.format("MMM d, h:mm a", millis)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -79,37 +77,37 @@ fun ScanScreen(
         }
 
         Button(
-            onClick = onAutoScanMarketplace,
+            onClick = onOpenMarketplace,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("Auto-Scan Marketplace")
+            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            Text("Open Marketplace")
         }
 
         Text(
-            text = "Opens Marketplace in the app. Log into Facebook once, then auto-scan cars, trucks, and boats.",
+            text = "Log into Facebook, pick Cars/Trucks/Boats, then tap \"Auto-Scan This Category\" — scanning only runs when you press that button.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Button(
             onClick = {
-                isScanning = true
+                isRanking = true
                 scope.launch {
                     delay(400)
                     viewModel.runDealScan()
-                    isScanning = false
+                    isRanking = false
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isScanning
+            enabled = !isRanking
         ) {
-            if (isScanning) {
+            if (isRanking) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
             } else {
                 Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
             }
-            Text(if (isScanning) "Analyzing…" else "Rank Imported Listings")
+            Text(if (isRanking) "Ranking…" else "Rank Imported Listings")
         }
 
         Text("Other ways to import", style = MaterialTheme.typography.titleMedium)
@@ -137,13 +135,8 @@ fun ScanScreen(
             Text("Add Listing Manually")
         }
 
-        OutlinedButton(onClick = onBrowseMarketplace, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-            Text("Browse Marketplace (manual)")
-        }
-
         Text(
-            text = "iPhone tip: find listings on your iPhone, copy the text or link, and paste on the tablet (or AirDrop/share to clipboard).",
+            text = "iPhone tip: copy listing text on your phone and paste here on the tablet.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
