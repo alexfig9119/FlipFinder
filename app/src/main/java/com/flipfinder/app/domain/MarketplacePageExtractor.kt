@@ -57,6 +57,7 @@ object MarketplacePageExtractor {
         if (raw.isNullOrBlank() || raw == "null") return emptyList()
         val json = unwrapJsString(raw)
         return try {
+            val array = JSONArray(json)
             buildList {
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)

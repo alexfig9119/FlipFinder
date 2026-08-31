@@ -13,7 +13,7 @@ import com.flipfinder.app.domain.DealAnalyzer
 import com.flipfinder.app.domain.MarketplaceDeepLinkService
 import com.flipfinder.app.domain.MarketplaceImportParser
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.ShareStarted
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -55,7 +55,7 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
         )
     }.stateIn(
         viewModelScope,
-        ShareStarted.WhileSubscribed(5000),
+        SharingStarted.WhileSubscribed(5000),
         FlipFinderUiState()
     )
 

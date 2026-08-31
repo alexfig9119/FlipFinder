@@ -54,7 +54,7 @@ private data class SearchTab(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MarketplaceBrowserScreen(
-    settings: AppSettings,
+    appSettings: AppSettings,
     viewModel: FlipFinderViewModel,
     onBack: () -> Unit,
     startAutoScan: Boolean = false
@@ -74,11 +74,11 @@ fun MarketplaceBrowserScreen(
     val handler = remember { Handler(Looper.getMainLooper()) }
 
     val currentTab = tabs[selectedTab]
-    val searchUrl = remember(selectedTab, settings) {
+    val searchUrl = remember(selectedTab, appSettings) {
         MarketplacePageExtractor.buildSearchUrl(
             currentTab.category,
-            settings.minBudget.toInt(),
-            settings.maxBudget.toInt(),
+            appSettings.minBudget.toInt(),
+            appSettings.maxBudget.toInt(),
             currentTab.query
         )
     }

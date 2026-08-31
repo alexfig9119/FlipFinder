@@ -156,7 +156,7 @@ fun FlipFinderApp(
             }
             composable("browser") {
                 MarketplaceBrowserScreen(
-                    settings = uiState.settings,
+                    appSettings = uiState.settings,
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
                     startAutoScan = false
@@ -164,7 +164,7 @@ fun FlipFinderApp(
             }
             composable("browser_auto") {
                 MarketplaceBrowserScreen(
-                    settings = uiState.settings,
+                    appSettings = uiState.settings,
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
                     startAutoScan = true
