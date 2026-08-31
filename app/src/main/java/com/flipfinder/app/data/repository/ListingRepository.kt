@@ -167,6 +167,8 @@ class ListingRepository(private val context: Context) {
                 "enabledVehicleTypes",
                 JSONArray(settings.enabledVehicleTypes.map { it.name })
             )
+            put("apiBaseUrl", settings.apiBaseUrl)
+            put("apiKey", settings.apiKey)
         }.toString()
     }
 
@@ -191,7 +193,9 @@ class ListingRepository(private val context: Context) {
                 mileageUnit = MileageUnit.valueOf(obj.optString("mileageUnit", MileageUnit.MILES.name)),
                 searchRadiusMiles = obj.optInt("searchRadiusMiles", 50),
                 enabledVehicleTypes = types,
-                defaultRepairBufferPercent = obj.optDouble("defaultRepairBufferPercent", 10.0)
+                defaultRepairBufferPercent = obj.optDouble("defaultRepairBufferPercent", 10.0),
+                apiBaseUrl = obj.optString("apiBaseUrl", ""),
+                apiKey = obj.optString("apiKey", "")
             )
         } catch (_: Exception) {
             AppSettings()

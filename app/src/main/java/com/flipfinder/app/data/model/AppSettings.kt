@@ -7,7 +7,9 @@ data class AppSettings(
     val mileageUnit: MileageUnit = MileageUnit.MILES,
     val searchRadiusMiles: Int = 50,
     val enabledVehicleTypes: Set<VehicleType> = setOf(VehicleType.CAR, VehicleType.TRUCK, VehicleType.BOAT),
-    val defaultRepairBufferPercent: Double = 10.0
+    val defaultRepairBufferPercent: Double = 10.0,
+    val apiBaseUrl: String = "",
+    val apiKey: String = ""
 ) {
     companion object {
         const val BUDGET_MIN_LIMIT = 100.0

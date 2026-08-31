@@ -8,6 +8,7 @@ import com.flipfinder.app.data.model.DealAnalysis
 import com.flipfinder.app.data.model.MarketplaceListing
 import com.flipfinder.app.data.model.VehicleType
 import com.flipfinder.app.data.repository.ListingRepository
+import com.flipfinder.app.data.remote.FlipFinderApiClient
 import com.flipfinder.app.domain.DealAnalyzer
 import com.flipfinder.app.domain.MarketplaceDeepLinkService
 import com.flipfinder.app.domain.MarketplaceImportParser
@@ -139,6 +140,61 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
     fun analyzeListing(listing: MarketplaceListing, repairEstimate: Double): DealAnalysis {
         val withRepair = listing.copy(repairEstimate = repairEstimate)
         return analyzer.analyze(withRepair, listings.value, settings.value)
+    }
+
+    suspend fun scanViaApi(fetchDetails: Boolean = false): String? {
+        val cfg = settings.value
+        if (cfg.apiBaseUrl.isBlank()) {
+            return "Set your scanner API URL in Settings (e.g. http://192.168.1.50:8080)"
+        }
+        if (cfg.apiKey.isBlank()) {
+            return "Set your API key in Settings (same as FLIPFINDER_API_KEY on server)"
+        }
+
+        val client = FlipFinderApiClient(cfg.apiBaseUrl, cfg.apiKey)
+        val result = client.scan(
+            minPrice = cfg.minBudget.toInt(),
+            maxPrice = cfg.maxBudget.toInt(),
+            fetchDetails = fetchDetails
+        )
+
+        result.onFailure { return it.message ?: "API scan failed" }
+
+        val scanResult = result.getOrThrow()
+        val existingUrls = listings.value.mapNotNull { it.sourceUrl }.toSet()
+        val toAdd = scanResult.listings.filter { remote ->
+            remote.sourceUrl == null || remote.sourceUrl !in existingUrls
+        }
+        if (toAdd.isNotEmpty()) {
+            val updated = listings.value + toAdd
+            listings.value = updated
+            repository.saveListings(updated)
+        }
+
+        lastScanDate.value = System.currentTimeMillis()
+        val warningNote = if (scanResult.warnings.isNotEmpty()) {
+            " Warnings: ${scanResult.warnings.take(2).joinToString("; ")}"
+        } else {
+            ""
+        }
+        scanStatusMessage.value =
+            "API scan complete: ${scanResult.listings.size} found, ${toAdd.size} new imported.$warningNote"
+        return null
+    }
+
+    suspend fun testApiConnection(): String {
+        val cfg = settings.value
+        if (cfg.apiBaseUrl.isBlank()) return "Enter API URL first"
+        if (cfg.apiKey.isBlank()) return "Enter API key first"
+        val client = FlipFinderApiClient(cfg.apiBaseUrl, cfg.apiKey)
+        val health = client.healthCheck()
+        health.onFailure { return "Connection failed: ${it.message}" }
+        val sessionOk = health.getOrDefault(false)
+        return if (sessionOk) {
+            "Connected. Facebook session is ready on server."
+        } else {
+            "Connected, but Facebook login needed on server (run scripts/login.py)."
+        }
     }
 }
 

@@ -11,8 +11,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import com.flipfinder.app.FlipFinderUiState
 import com.flipfinder.app.FlipFinderViewModel
@@ -27,6 +34,9 @@ fun SettingsScreen(
     viewModel: FlipFinderViewModel
 ) {
     val settings = uiState.settings
+    val scope = rememberCoroutineScope()
+    var apiUrl by remember(settings.apiBaseUrl) { mutableStateOf(settings.apiBaseUrl) }
+    var apiKey by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
 
     Column(
         modifier = Modifier
@@ -106,6 +116,39 @@ fun SettingsScreen(
                 modifier = Modifier.padding(top = 4.dp)
             ) { Text(unit.label) }
         }
+
+        Text("Scanner API", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = apiUrl,
+            onValueChange = { apiUrl = it },
+            label = { Text("API URL (e.g. http://192.168.1.50:8080)") },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+        )
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it },
+            label = { Text("API Key") },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            singleLine = true
+        )
+        Button(
+            onClick = {
+                viewModel.updateSettings(settings.copy(apiBaseUrl = apiUrl.trim(), apiKey = apiKey.trim()))
+                viewModel.showMessage("API settings saved")
+            },
+            modifier = Modifier.padding(top = 8.dp)
+        ) { Text("Save API settings") }
+        Button(
+            onClick = {
+                scope.launch {
+                    viewModel.updateSettings(settings.copy(apiBaseUrl = apiUrl.trim(), apiKey = apiKey.trim()))
+                    viewModel.showMessage(viewModel.testApiConnection())
+                }
+            },
+            modifier = Modifier.padding(top = 4.dp)
+        ) { Text("Test API connection") }
 
         Text(
             text = "Personal-use app — not for Play Store. Install the APK directly on your tablet. " +

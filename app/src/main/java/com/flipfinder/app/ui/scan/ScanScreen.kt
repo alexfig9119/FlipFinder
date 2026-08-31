@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Search
@@ -45,6 +46,7 @@ fun ScanScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isScanning by remember { mutableStateOf(false) }
+    var isApiScanning by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -91,6 +93,33 @@ fun ScanScreen(
             }
             Text(if (isScanning) "Analyzing…" else "Scan for Good Deals")
         }
+
+        OutlinedButton(
+            onClick = {
+                isApiScanning = true
+                scope.launch {
+                    val error = viewModel.scanViaApi(fetchDetails = false)
+                    if (error != null) viewModel.showMessage(error)
+                    viewModel.runDealScan()
+                    isApiScanning = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isApiScanning && !isScanning
+        ) {
+            if (isApiScanning) {
+                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+            } else {
+                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+            }
+            Text(if (isApiScanning) "Scanning Marketplace…" else "Scan Marketplace via API")
+        }
+
+        Text(
+            text = "Requires your scanner server (see flipfinder-api). Set URL + API key in Settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Text("Import listings", style = MaterialTheme.typography.titleMedium)
 
