@@ -10,6 +10,8 @@ import com.flipfinder.app.data.model.VehicleType
 import com.flipfinder.app.data.repository.ListingRepository
 import com.flipfinder.app.data.remote.FlipFinderApiClient
 import com.flipfinder.app.domain.DealAnalyzer
+import com.flipfinder.app.domain.ListingMerge
+import com.flipfinder.app.domain.ListingUrlResolver
 import com.flipfinder.app.domain.MarketplaceDeepLinkService
 import com.flipfinder.app.domain.MarketplaceImportParser
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,12 +67,16 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
     init {
         viewModelScope.launch {
             repository.listingsFlow.collect { loaded ->
-                val current = if (loaded.isEmpty()) {
-                    val samples = repository.seedSamplesIfEmpty(loaded)
+                val normalized = loaded.map { ListingUrlResolver.withResolvedUrl(it) }
+                val current = if (normalized.isEmpty()) {
+                    val samples = repository.seedSamplesIfEmpty(normalized)
                     repository.saveListings(samples)
                     samples
                 } else {
-                    loaded
+                    if (normalized != loaded) {
+                        repository.saveListings(normalized)
+                    }
+                    normalized
                 }
                 listings.value = current
             }
@@ -103,7 +109,8 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
 
     fun addListing(listing: MarketplaceListing) {
         viewModelScope.launch {
-            val updated = listings.value + listing
+            val normalized = ListingUrlResolver.withResolvedUrl(listing)
+            val updated = listings.value + normalized
             listings.value = updated
             repository.saveListings(updated)
         }
@@ -157,20 +164,37 @@ class FlipFinderViewModel(application: Application) : AndroidViewModel(applicati
         cards: List<com.flipfinder.app.domain.MarketplacePageExtractor.ParsedCard>,
         hintType: VehicleType
     ): Pair<Int, Int> {
-        val existingUrls = listings.value.mapNotNull { it.sourceUrl }.toSet()
         val parsed = cards.mapNotNull {
             com.flipfinder.app.domain.MarketplacePageExtractor.toListing(it, hintType)
         }
-        val toAdd = parsed.filter { listing ->
-            listing.sourceUrl == null || listing.sourceUrl !in existingUrls
+        if (parsed.isEmpty()) {
+            lastScanDate.value = System.currentTimeMillis()
+            return 0 to 0
         }
-        if (toAdd.isNotEmpty()) {
-            val updated = listings.value + toAdd
-            listings.value = updated
-            repository.saveListings(updated)
+
+        var current = listings.value
+        var importedOrUpdated = 0
+
+        for (incoming in parsed) {
+            val match = ListingMerge.findMatch(current, incoming)
+            if (match != null) {
+                val merged = ListingMerge.merge(match, incoming)
+                if (merged != match) {
+                    current = current.map { if (it.id == match.id) merged else it }
+                    importedOrUpdated++
+                }
+            } else {
+                current = current + ListingUrlResolver.withResolvedUrl(incoming)
+                importedOrUpdated++
+            }
+        }
+
+        if (importedOrUpdated > 0) {
+            listings.value = current
+            repository.saveListings(current)
         }
         lastScanDate.value = System.currentTimeMillis()
-        return toAdd.size to parsed.size
+        return importedOrUpdated to parsed.size
     }
 
     suspend fun scanViaApi(fetchDetails: Boolean = false): String? {

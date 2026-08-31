@@ -12,11 +12,28 @@ object MarketplacePageExtractor {
 
     val EXTRACT_LISTINGS_JS = """
         (function() {
+          function normalizeMarketplaceUrl(href) {
+            if (!href) return '';
+            var raw = href.trim();
+            if (raw.indexOf('/marketplace/item/') >= 0 && raw.indexOf('://') < 0) {
+              raw = 'https://www.facebook.com' + (raw.charAt(0) === '/' ? raw : '/' + raw);
+            }
+            var match = raw.match(/marketplace\/item\/(\d+)/i);
+            if (match) {
+              return 'https://www.facebook.com/marketplace/item/' + match[1];
+            }
+            return raw.split('?')[0].split('#')[0];
+          }
+
           const results = [];
           const seen = new Set();
-          const anchors = document.querySelectorAll('a[href*="/marketplace/item/"]');
+          const anchors = document.querySelectorAll(
+            'a[href*="/marketplace/item/"], a[href*="marketplace/item/"]'
+          );
           for (const anchor of anchors) {
-            const href = (anchor.href || '').split('?')[0];
+            const attrHref = anchor.getAttribute('href') || '';
+            const resolvedHref = anchor.href || attrHref;
+            const href = normalizeMarketplaceUrl(resolvedHref || attrHref);
             if (!href || seen.has(href)) continue;
             seen.add(href);
             let container = anchor;
@@ -28,7 +45,7 @@ object MarketplacePageExtractor {
             const title = (anchor.innerText || lines[0] || 'Marketplace listing').trim();
             let priceText = null;
             for (const line of lines) {
-              if (line.includes('$')) {
+              if (line.indexOf('$') >= 0) {
                 priceText = line;
                 break;
               }
@@ -100,9 +117,13 @@ object MarketplacePageExtractor {
         val result = parser.parse(combined)
         val listing = result.listing ?: return null
         val type = if (listing.vehicleType == VehicleType.OTHER) hintType else listing.vehicleType
-        return listing.copy(
-            vehicleType = type,
-            sourceUrl = card.url.ifBlank { listing.sourceUrl }
+        val rawUrl = card.url.ifBlank { listing.sourceUrl }
+        val normalizedUrl = rawUrl?.let { ListingUrlResolver.normalize(it) }
+        return ListingUrlResolver.withResolvedUrl(
+            listing.copy(
+                vehicleType = type,
+                sourceUrl = normalizedUrl ?: rawUrl
+            )
         )
     }
 

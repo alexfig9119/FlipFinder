@@ -91,7 +91,7 @@ class MarketplaceImportParser {
     }
 
     private fun extractUrl(text: String): String? {
-        return Regex("https?://[^\\s]+").find(text)?.value
+        return ListingUrlResolver.extractFromText(text)
     }
 
     private fun inferVehicleType(text: String): VehicleType {

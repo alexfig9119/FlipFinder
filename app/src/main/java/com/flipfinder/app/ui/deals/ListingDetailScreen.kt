@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.flipfinder.app.FlipFinderViewModel
+import com.flipfinder.app.domain.ListingUrlResolver
 import com.flipfinder.app.util.formatCurrency
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,10 +44,11 @@ fun ListingDetailScreen(
     onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val analysis = remember(listingId, uiState.analyses, uiState.listings) {
-        viewModel.findAnalysis(listingId)
-    }
     val context = LocalContext.current
+
+    val listing = uiState.listings.find { it.id == listingId }
+    val analysis = uiState.analyses.find { it.id == listingId }
+        ?: listing?.let { viewModel.analyzeListing(it, it.repairEstimate) }
 
     Scaffold(
         topBar = {
@@ -75,13 +78,12 @@ fun ListingDetailScreen(
             return@Scaffold
         }
 
-        val listing = analysis.listing
-        var repairEstimate by remember(listing.id) {
-            mutableFloatStateOf(listing.repairEstimate.toFloat())
+        val currentListing = uiState.listings.find { it.id == listingId } ?: analysis.listing
+        var repairEstimate by remember(currentListing.id, currentListing.repairEstimate) {
+            mutableFloatStateOf(currentListing.repairEstimate.toFloat())
         }
-        val liveAnalysis = remember(repairEstimate, listing, uiState.analyses) {
-            viewModel.analyzeListing(listing, repairEstimate.toDouble())
-        }
+        val liveAnalysis = viewModel.analyzeListing(currentListing, repairEstimate.toDouble())
+        val marketplaceUrl = ListingUrlResolver.resolve(liveAnalysis.listing)
 
         Column(
             modifier = Modifier
@@ -97,11 +99,15 @@ fun ListingDetailScreen(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            Text(
-                "${liveAnalysis.listing.vehicleType.displayName}" +
-                    (liveAnalysis.listing.year?.let { " • $it" } ?: ""),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            val typeLine = buildString {
+                append(liveAnalysis.listing.vehicleType.displayName)
+                liveAnalysis.listing.year?.let { append(" • $it") }
+                liveAnalysis.listing.make?.let { append(" • $it") }
+                liveAnalysis.listing.model?.let { append(" $it") }
+            }
+            Text(typeLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             liveAnalysis.listing.hours?.let {
                 Text("Engine hours: ${it.toInt()}")
             }
@@ -112,39 +118,71 @@ fun ListingDetailScreen(
                 Text("Location: $it")
             }
 
-            val url = liveAnalysis.listing.sourceUrl
-            if (!url.isNullOrBlank()) {
+            Text(
+                "Imported ${android.text.format.DateFormat.format("MMM d, h:mm a", liveAnalysis.listing.importedAt)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            if (marketplaceUrl != null) {
                 Button(
                     onClick = {
                         context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            Intent(Intent.ACTION_VIEW, Uri.parse(marketplaceUrl))
                         )
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp)
                 ) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Icon(
+                        Icons.Default.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                     Text("Open Marketplace Listing")
                 }
                 Text(
-                    text = url,
+                    text = marketplaceUrl,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
+            } else {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+                ) {
+                    Text(
+                        text = "No Marketplace link saved for this listing. Open Scan → Marketplace, run Auto-Scan again, or paste the listing URL when adding manually.",
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
 
             val description = liveAnalysis.listing.descriptionText.trim()
+            Text(
+                "Listing details",
+                modifier = Modifier.padding(top = 16.dp),
+                style = MaterialTheme.typography.titleMedium
+            )
             if (description.isNotEmpty()) {
-                Text(
-                    "Listing details",
-                    modifier = Modifier.padding(top = 16.dp),
-                    style = MaterialTheme.typography.titleMedium
-                )
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            } else {
+                Text(
+                    text = "No extra details were captured. Use Auto-Scan or Import from Clipboard to pull full listing text.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -199,7 +237,11 @@ fun ListingDetailScreen(
             }
 
             if (liveAnalysis.reasons.isNotEmpty()) {
-                Text("Why this might work", modifier = Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Why this might work",
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
                 liveAnalysis.reasons.forEach { reason ->
                     Text("✓ $reason", color = MaterialTheme.colorScheme.primary)
                 }

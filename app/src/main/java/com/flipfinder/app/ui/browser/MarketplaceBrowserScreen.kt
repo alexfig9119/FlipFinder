@@ -132,7 +132,7 @@ fun MarketplaceBrowserScreen(
                             )
                         } else {
                             viewModel.showMessage(
-                                "Auto-scan: $found on page, $imported new imported."
+                                "Auto-scan: $found on page, $imported updated or added."
                             )
                         }
                     }
